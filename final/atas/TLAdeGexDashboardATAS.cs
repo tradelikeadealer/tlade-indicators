@@ -245,6 +245,13 @@ namespace ATAS.Indicators.Technical
         [Display(Name = "Profile bar height (ticks)", GroupName = "8. Profile", Order = 2)] public int ProfileBarHeightTicks { get; set; } = 8;
         [Display(Name = "Profile scale max", GroupName = "8. Profile", Order = 3)] public double ProfileScaleMax { get; set; } = 10.0;
 
+        [Display(Name = "Show Session Boxes", GroupName = "8b. Session Boxes", Order = 0)] public bool ShowSessionBoxes { get; set; } = false;
+        [Display(Name = "Asia (18:00-03:00 ET)", GroupName = "8b. Session Boxes", Order = 1)] public bool ShowBoxAsia { get; set; } = true;
+        [Display(Name = "Europe (03:00-08:00 ET)", GroupName = "8b. Session Boxes", Order = 2)] public bool ShowBoxEU { get; set; } = true;
+        [Display(Name = "Pre-Market (08:00-09:30 ET)", GroupName = "8b. Session Boxes", Order = 3)] public bool ShowBoxPre { get; set; } = true;
+        [Display(Name = "US RTH (09:30-16:00 ET)", GroupName = "8b. Session Boxes", Order = 4)] public bool ShowBoxUS { get; set; } = true;
+        [Display(Name = "Show Historical (prev days)", GroupName = "8b. Session Boxes", Order = 5)] public bool ShowSessionsHist { get; set; } = false;
+
         [Display(Name = "Enable Level Cross Alerts", GroupName = "9. Alerts", Order = 0)] public bool EnableAlerts { get; set; } = false;
         [Display(Name = "Call/Put Walls", GroupName = "9. Alerts", Order = 1)] public bool AlertWalls { get; set; } = true;
         [Display(Name = "ZG / Max Pain / EM / Vol Bands", GroupName = "9. Alerts", Order = 2)] public bool AlertSystem { get; set; } = true;
@@ -992,6 +999,8 @@ namespace ATAS.Indicators.Technical
                 lock (_lvlLock) { snap = new List<LevelEntry>(_levels); prof = new List<ProfileEntry>(_profile); }
                 var alerts = new List<AlertLevel>();
 
+                if (ShowSessionBoxes)
+                    DrawSessionBoxes(ctx);
                 if (ShowProfileBars && prof.Count > 0)
                     DrawProfileBars(ctx, prof, x2);
                 if (ShowConfluence)
@@ -1220,6 +1229,57 @@ namespace ATAS.Indicators.Technical
                 try { this.DrawLabelOnPriceAxis(ctx, price.ToString("0.##", _inv), y, _fn, color, color); }
                 catch { }
             }
+        }
+
+        // Session boxes: Asia / Europe / Pre / US hi-lo rectangles of the last futures day on the chart
+        // (18:00 ET boundary), or of every day with "Show Historical". Same sessions as the TradingView
+        // indicator: Asia 18:00-03:00, EU 03:00-08:00, Pre 08:00-09:30, US 09:30-16:00 ET.
+        private void DrawSessionBoxes(RenderContext ctx)
+        {
+            try
+            {
+                int n = CurrentBar;
+                if (n < 2) return;
+                var lastC = GetCandle(n - 1); if (lastC == null) return;
+                var lastEt = ToEt(lastC.Time);
+                DateTime lastDay = lastEt.Hour >= 18 ? lastEt.Date.AddDays(1) : lastEt.Date;
+                bool[] on = { ShowBoxAsia, ShowBoxEU, ShowBoxPre, ShowBoxUS };
+                DColor[] cols = { DColor.FromArgb(26, 0xf5, 0x9e, 0x0b), DColor.FromArgb(26, 0x3b, 0x82, 0xf6), DColor.FromArgb(20, 0xa8, 0x55, 0xf7), DColor.FromArgb(20, 0x22, 0xc5, 0x5e) };
+                int curType = -1, b0 = -1, b1 = -1; double hi = 0, lo = 0;
+                int firstBar = ShowSessionsHist ? 0 : Math.Max(0, n - 2000);
+                Action flush = () =>
+                {
+                    if (curType < 0 || b0 < 0 || !on[curType]) return;
+                    int x0 = ChartInfo.PriceChartContainer.GetXByBar(b0), x1 = ChartInfo.PriceChartContainer.GetXByBar(b1);
+                    if (x1 < x0) { int t = x0; x0 = x1; x1 = t; }
+                    int yT = ChartInfo.GetYByPrice((decimal)hi, false), yB = ChartInfo.GetYByPrice((decimal)lo, false);
+                    var c = cols[curType];
+                    ctx.FillRectangle(c, new DRect(x0, yT, Math.Max(2, x1 - x0), Math.Max(1, yB - yT)));
+                    ctx.DrawRectangle(new RenderPen(DColor.FromArgb(90, c.R, c.G, c.B), 1), new DRect(x0, yT, Math.Max(2, x1 - x0), Math.Max(1, yB - yT)));
+                };
+                for (int i = firstBar; i < n; i++)
+                {
+                    var c = GetCandle(i); if (c == null) continue;
+                    var et = ToEt(c.Time);
+                    DateTime fd = et.Hour >= 18 ? et.Date.AddDays(1) : et.Date;
+                    if (!ShowSessionsHist && fd != lastDay) continue;
+                    int mins = et.Hour * 60 + et.Minute;
+                    int type = (mins >= 1080 || mins < 180) ? 0 : mins < 480 ? 1 : mins < 570 ? 2 : mins < 960 ? 3 : -1;
+                    if (type != curType)
+                    {
+                        flush();
+                        curType = type; b0 = i; b1 = i; hi = (double)c.High; lo = (double)c.Low;
+                    }
+                    else
+                    {
+                        b1 = i;
+                        if ((double)c.High > hi) hi = (double)c.High;
+                        if ((double)c.Low < lo) lo = (double)c.Low;
+                    }
+                }
+                flush();
+            }
+            catch (Exception ex) { Log($"DrawSessionBoxes EX: {ex.Message}"); }
         }
 
         // GEX profile: a right-edge histogram of the P: rows, calls one colour and puts the other.

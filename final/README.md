@@ -24,7 +24,7 @@ history and will be cleaned up.
 | TradingView NQ/NDX/QQQ | `tradingview/gex_nq_ndx_qqq.pine` | **FROZEN 3.5.0** — rebuilt from the ES file; differs only in ticker handling and seed |
 | NinjaTrader 8 | `ninjatrader/TLADeGexDashboardNT.cs` | **FROZEN 3.5.0** — at the canonical set; compiled against NT8 8.1; published on the `latest` release |
 | TradingView Quantum Field Ladder | `tradingview/quantum_field_ladder.pine` | candidate |
-| ATAS | `atas/TLAdeGexDashboardATAS.cs` (+ `TLAdeBridgeATAS.dll`) | at the canonical set, compiled against ATAS 8.0.14.399 — **awaiting Stefano's chart test** before freezing |
+| ATAS | `atas/TLAdeGexDashboardATAS.cs` (+ `TLAdeBridgeATAS.dll`) | **FROZEN 3.5.0** — canonical set; the DLL is the full build (bridge + Dashboard + Quantum Field Ladder) against ATAS 8.0.14.399, shipped in `TLADe-ATAS-Bundle.zip` on the `latest` release |
 | MotiveWave | `motivewave/TLADeGexDashboard.java` (+ `.jar`) | **FROZEN 3.5.0** — compiled with JDK 26 against mwave_sdk; release `motivewave-v3.5.0` |
 
 Previous versions (before 3.5): `tlade-bridges` release `indicators-pre-3.5` and `bridges/_archive_2026-09-13/`.
